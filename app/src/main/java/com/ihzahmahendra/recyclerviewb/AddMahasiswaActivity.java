@@ -1,13 +1,17 @@
 package com.ihzahmahendra.recyclerviewb;
 
+import android.app.AlertDialog;
 import android.app.DatePickerDialog;
+import android.content.DialogInterface;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.DatePicker;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.Spinner;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -26,7 +30,8 @@ import cz.msebera.android.httpclient.Header;
 
 public class AddMahasiswaActivity extends AppCompatActivity {
 
-    private TextInputEditText etNim, etNama, etTempatLahir, etTanggalLahir, etAlamat, etJP, etTahunMasuk;
+    private TextInputEditText etNim, etNama, etTempatLahir, etTanggalLahir, etAlamat, etTahunMasuk;
+    private Spinner spinnerJP;
     private RadioGroup rgJenisKelamin, rgStatusNikah;
     private Button btnSimpan;
 
@@ -40,11 +45,17 @@ public class AddMahasiswaActivity extends AppCompatActivity {
         etTempatLahir = findViewById(R.id.etTempatLahir);
         etTanggalLahir = findViewById(R.id.etTanggalLahir);
         etAlamat = findViewById(R.id.etAlamat);
-        etJP = findViewById(R.id.etJP);
+        spinnerJP = findViewById(R.id.spinnerJP);
         etTahunMasuk = findViewById(R.id.etTahunMasuk);
         rgJenisKelamin = findViewById(R.id.rgJenisKelamin);
         rgStatusNikah = findViewById(R.id.rgStatusNikah);
         btnSimpan = findViewById(R.id.btnSimpan);
+
+        // Setup Spinner
+        String[] jpOptions = {"TI", "SI"};
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, jpOptions);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinnerJP.setAdapter(adapter);
 
         etTanggalLahir.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -84,7 +95,7 @@ public class AddMahasiswaActivity extends AppCompatActivity {
         String tempatLahir = etTempatLahir.getText().toString().trim();
         String tanggalLahir = etTanggalLahir.getText().toString().trim();
         String alamat = etAlamat.getText().toString().trim();
-        String jp = etJP.getText().toString().trim();
+        String jp = spinnerJP.getSelectedItem().toString();
         String tahunMasuk = etTahunMasuk.getText().toString().trim();
 
         int selectedJkId = rgJenisKelamin.getCheckedRadioButtonId();
@@ -130,10 +141,11 @@ public class AddMahasiswaActivity extends AppCompatActivity {
                     JSONObject jsonObject = new JSONObject(response);
                     String status = jsonObject.getString("status");
                     String message = jsonObject.getString("message");
-                    Toast.makeText(AddMahasiswaActivity.this, message, Toast.LENGTH_SHORT).show();
+                    
                     if (status.equals("ok")) {
-                        setResult(RESULT_OK);
-                        finish();
+                        showSuccessDialog(nama, nim);
+                    } else {
+                        Toast.makeText(AddMahasiswaActivity.this, message, Toast.LENGTH_SHORT).show();
                     }
                 } catch (JSONException e) {
                     Log.e("ADD_DATA", "JSON Error: " + e.getMessage());
@@ -151,5 +163,20 @@ public class AddMahasiswaActivity extends AppCompatActivity {
                 Toast.makeText(AddMahasiswaActivity.this, "Add Error: " + errorMsg, Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private void showSuccessDialog(String nama, String nim) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Berhasil");
+        builder.setMessage(nama + " NIM " + nim + " berhasil ditambahkan");
+        builder.setPositiveButton("OK", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                setResult(RESULT_OK);
+                finish();
+            }
+        });
+        builder.setCancelable(false);
+        builder.show();
     }
 }

@@ -1,5 +1,7 @@
 package com.ihzahmahendra.recyclerviewb;
 
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
@@ -12,6 +14,7 @@ import androidx.activity.result.ActivityResultCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.SearchView;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -39,6 +42,7 @@ public class MainActivity extends AppCompatActivity {
     private MahasiswaAdapter adapter;
     private List<MahasiswaModel> mahasiswaList;
     private FloatingActionButton fabAdd;
+    private SearchView searchView;
 
     private final ActivityResultLauncher<Intent> addActivityResultLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -65,11 +69,32 @@ public class MainActivity extends AppCompatActivity {
         recyclerView1 = findViewById(R.id.recyclerView1);
         swipeRefreshLayout1 = findViewById(R.id.swipeRefreshLayout1);
         fabAdd = findViewById(R.id.fabAdd);
+        searchView = findViewById(R.id.searchView);
 
         mahasiswaList = new ArrayList<>();
         adapter = new MahasiswaAdapter(mahasiswaList);
         recyclerView1.setLayoutManager(new LinearLayoutManager(this));
         recyclerView1.setAdapter(adapter);
+
+        adapter.setOnDeleteClickListener(new MahasiswaAdapter.OnDeleteClickListener() {
+            @Override
+            public void onDeleteClick(MahasiswaModel mahasiswa) {
+                showDeleteConfirmationDialog(mahasiswa);
+            }
+        });
+
+        searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+            @Override
+            public boolean onQueryTextSubmit(String query) {
+                return false;
+            }
+
+            @Override
+            public boolean onQueryTextChange(String newText) {
+                adapter.filter(newText);
+                return true;
+            }
+        });
 
         swipeRefreshLayout1.setOnRefreshListener(new SwipeRefreshLayout.OnRefreshListener() {
             @Override
@@ -87,6 +112,59 @@ public class MainActivity extends AppCompatActivity {
         });
 
         fetchData();
+    }
+
+    private void showDeleteConfirmationDialog(MahasiswaModel mahasiswa) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(this);
+        builder.setTitle("Konfirmasi Hapus");
+        builder.setMessage("Apakah Anda yakin ingin menghapus " + mahasiswa.getNama() + " (" + mahasiswa.getNim() + ")?");
+        builder.setPositiveButton("Hapus", new DialogInterface.OnClickListener() {
+            @Override
+            public void onClick(DialogInterface dialog, int which) {
+                deleteData(mahasiswa.getNim());
+            }
+        });
+        builder.setNegativeButton("Batal", null);
+        builder.show();
+    }
+
+    private void deleteData(String nim) {
+        swipeRefreshLayout1.setRefreshing(true);
+        String url = "https://stmikpontianak.cloud/011100862/hapusMahasiswa.php?nim=" + nim;
+        
+        Log.d("DELETE_DATA", "Deleting NIM: " + nim + " via " + url);
+        AsyncHttpClient client = new AsyncHttpClient();
+        client.get(url, new AsyncHttpResponseHandler() {
+            @Override
+            public void onSuccess(int statusCode, Header[] headers, byte[] responseBody) {
+                swipeRefreshLayout1.setRefreshing(false);
+                String response = new String(responseBody);
+                Log.d("DELETE_DATA", "Success: " + response);
+                try {
+                    JSONObject jsonObject = new JSONObject(response);
+                    String status = jsonObject.getString("status");
+                    String message = jsonObject.getString("message");
+                    Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show();
+                    if (status.equals("ok")) {
+                        fetchData();
+                    }
+                } catch (JSONException e) {
+                    Log.e("DELETE_DATA", "JSON Error: " + e.getMessage());
+                    Toast.makeText(MainActivity.this, "Response: " + response, Toast.LENGTH_LONG).show();
+                }
+            }
+
+            @Override
+            public void onFailure(int statusCode, Header[] headers, byte[] responseBody, Throwable error) {
+                swipeRefreshLayout1.setRefreshing(false);
+                String errorMsg = error.getMessage();
+                if (responseBody != null) {
+                    errorMsg += " | Response: " + new String(responseBody);
+                }
+                Log.e("DELETE_DATA", "Failure: " + statusCode + " | " + errorMsg);
+                Toast.makeText(MainActivity.this, "Delete Error: " + errorMsg, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void fetchData() {
@@ -118,7 +196,7 @@ public class MainActivity extends AppCompatActivity {
                         mahasiswa.setJp(jsonObject.getString("JP"));
                         mahasiswaList.add(mahasiswa);
                     }
-                    adapter.notifyDataSetChanged();
+                    adapter.updateData(mahasiswaList);
                 } catch (JSONException e) {
                     Log.e("FETCH_DATA", "JSON Error: " + e.getMessage());
                     Toast.makeText(MainActivity.this, "JSON Error: " + e.getMessage(), Toast.LENGTH_SHORT).show();
